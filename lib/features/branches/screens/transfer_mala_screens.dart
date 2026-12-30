@@ -169,7 +169,8 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
   }
 }
 
-/// A real mala count, or mala thrown away because it went bad.
+/// Mala already at the branch (to start from), a real end-of-day count, or
+/// mala thrown away because it went bad.
 class MalaScreen extends ConsumerStatefulWidget {
   const MalaScreen({super.key, required this.branchId});
 
@@ -182,8 +183,22 @@ class MalaScreen extends ConsumerStatefulWidget {
 class _MalaScreenState extends ConsumerState<MalaScreen> {
   final _litres = TextEditingController();
   final _note = TextEditingController();
-  String _kind = 'count';
+  late String _kind;
   bool _busy = false;
+
+  static const _labels = {
+    'start': 'Mala already here',
+    'count': 'Counted at end of day',
+    'discard': 'Thrown away (went bad)',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    // A branch with no mala entries yet starts with what is already there.
+    final hasHistory = ref.read(repositoryProvider).rows('mala_events').any((e) => e['branch_id'] == widget.branchId);
+    _kind = hasHistory ? 'count' : 'start';
+  }
 
   @override
   void dispose() {
@@ -208,7 +223,14 @@ class _MalaScreenState extends ConsumerState<MalaScreen> {
       'note': _note.text.trim().isEmpty ? null : _note.text.trim(),
     });
     if (!mounted) return;
-    showSaved(context, _kind == 'count' ? 'Saved: mala count ${litres(amount)}' : 'Saved: ${litres(amount)} thrown away');
+    showSaved(
+      context,
+      switch (_kind) {
+        'start' => 'Saved: ${litres(amount)} mala already here',
+        'count' => 'Saved: mala count ${litres(amount)}',
+        _ => 'Saved: ${litres(amount)} thrown away',
+      },
+    );
     context.pop();
   }
 
@@ -217,6 +239,10 @@ class _MalaScreenState extends ConsumerState<MalaScreen> {
     final repo = ref.watch(repositoryProvider);
     final branch = repo.row('branches', widget.branchId);
     final day = ref.watch(selectedDayProvider);
+    final today = repo
+        .onDay('mala_events', day)
+        .where((e) => e['branch_id'] == widget.branchId)
+        .toList();
     return Scaffold(
       appBar: AppBar(title: Text('Mala at ${branch?['name'] ?? ''}')),
       body: ListView(
@@ -225,13 +251,17 @@ class _MalaScreenState extends ConsumerState<MalaScreen> {
           Text(longDay(day), style: const TextStyle(fontSize: 17, color: AppColors.grey, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           ChoiceGrid(
-            options: const {'count': 'Counted the container', 'discard': 'Thrown away (went bad)'},
+            options: _labels,
             selected: _kind,
             onSelected: (v) => setState(() => _kind = v),
           ),
           const SizedBox(height: 16),
           EntryRow(
-            title: _kind == 'count' ? 'Mala in the container' : 'Mala thrown away',
+            title: switch (_kind) {
+              'start' => 'Mala here this morning',
+              'count' => 'Mala in the container now',
+              _ => 'Mala thrown away',
+            },
             titleColor: AppColors.blue,
             box: NumberBox(controller: _litres, unit: 'L', tint: AppColors.blueTint),
           ),
@@ -245,11 +275,40 @@ class _MalaScreenState extends ConsumerState<MalaScreen> {
           const SizedBox(height: 16),
           Notice(
             kind: NoticeKind.mala,
-            title: _kind == 'count' ? 'Why count?' : 'Thrown away mala',
-            body: _kind == 'count'
-                ? 'The app estimates the mala. A real count shows if any is missing.'
-                : 'It leaves the stock, so it is not counted as missing.',
+            title: switch (_kind) {
+              'start' => 'Where the app starts from',
+              'count' => 'Count after today\'s sales and moves',
+              _ => 'Thrown away mala',
+            },
+            body: switch (_kind) {
+              'start' => 'Weigh the mala before selling today. Sales and mala moved in today are added to this. It is not a gap.',
+              'count' => 'This replaces the app\'s estimate. If it is less than expected, the difference shows as missing mala.',
+              _ => 'It leaves the stock, so it is not counted as missing.',
+            },
           ),
+          if (today.isNotEmpty) ...[
+            const SectionLabel('Entered for this day'),
+            for (final e in today)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: DCard(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text('${_labels[e['kind']] ?? e['kind']}: ${litres(e['litres'])}',
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove',
+                        onPressed: () => repo.delete('mala_events', e['id']),
+                        icon: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
       bottomNavigationBar: SaveBar(label: 'Save', busy: _busy, onPressed: _save),

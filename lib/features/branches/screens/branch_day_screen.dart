@@ -308,7 +308,7 @@ class _BranchDayScreenState extends ConsumerState<BranchDayScreen> {
             OutlinedButton.icon(
               onPressed: () => context.push('/mala/${widget.branchId}'),
               icon: const Icon(Icons.water_drop_outlined),
-              label: const Text('Mala count or thrown away'),
+              label: const Text('Mala here, count or thrown away'),
             ),
           ],
         ],

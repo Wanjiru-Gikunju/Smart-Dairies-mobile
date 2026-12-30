@@ -305,7 +305,34 @@ class DaySwitcher extends ConsumerWidget {
         Expanded(
           child: Column(
             children: [
-              Text(longDay(day), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              // Tap the date to jump straight to any day on a calendar.
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: day,
+                    firstDate: DateTime(2026, 1, 1),
+                    lastDate: today,
+                    helpText: 'Go to a day',
+                  );
+                  if (picked != null) ref.read(selectedDayProvider.notifier).state = dayOnly(picked);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.calendar_month_rounded, size: 20, color: AppColors.green),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(longDay(day),
+                            textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               if (!isToday)
                 TextButton(
                   onPressed: () => ref.read(selectedDayProvider.notifier).state = today,
