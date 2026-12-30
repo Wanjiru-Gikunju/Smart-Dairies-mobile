@@ -3,7 +3,7 @@
 The Flutter app Margaret uses every day: milk from farmers, where it went, the
 branches' leftovers and money, mala, money out, farmer rates, slips and the
 monthly profit. It works offline and syncs with the
-[Smart Dairies backend](../smart-dairies-backend). It follows the Lishe Poa
+[Smart Dairies backend](../smart-dairies-backend). The
 app layout (Riverpod, go_router, dio, Hive, secure storage).
 
 ## Screens
